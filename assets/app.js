@@ -134,10 +134,35 @@
     };
   }
 
+  /* ---------- responsive tables ----------
+     Below 700px a wide ops table is unreadable and forces sideways scrolling,
+     so every table is turned into stacked rows with the column name beside the
+     value. Labels come from the thead; rows rendered later are picked up by the
+     observer, so page scripts do not have to know about this. */
+  function labelTables() {
+    document.querySelectorAll("table").forEach((t) => {
+      if (!t.querySelector("thead th")) return;
+      const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+      t.classList.add("stack");
+      t.querySelectorAll("tbody tr").forEach((tr) => {
+        [...tr.children].forEach((td, i) => {
+          if (td.dataset.label === undefined) td.dataset.label = heads[i] || "";
+        });
+      });
+    });
+  }
+
   window.KFUI = { $, $$, now, addMin, hhmm, clockOf, rel, dayLabel, store, assignments, incState, driverById, loadById, depotBy, loads, incidents, tag, toast, chrome, metrics, STATUS };
 
   document.addEventListener("DOMContentLoaded", () => {
     chrome();
+    labelTables();
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; labelTables(); });
+    }).observe(document.body, { childList: true, subtree: true });
     const q = $("input[type=search]");
     if (q) q.placeholder = q.placeholder;
   });
