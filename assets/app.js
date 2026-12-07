@@ -68,7 +68,7 @@
           <div><b>Kestrel Freight</b><span>Operations console</span></div>
         </div>
         <nav class="nav">
-          ${NAV.map(([href, label, n]) => `<a href="${href}" class="${href === here ? "on" : ""}"><span class="glyph">${n}</span>${label}</a>`).join("")}
+          ${NAV.map(([href, label, n]) => `<a href="${href}" class="${href === here ? "on" : ""}"><span class="glyph">${n}</span><span class="lbl">${label}</span></a>`).join("")}
         </nav>
         <div class="sep" style="margin:14px 20px 4px;font:500 10px/1 var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--text-faint)">Shift</div>
         <div style="padding:0 18px;font:400 11px/1.6 var(--mono);color:var(--text-dim)">

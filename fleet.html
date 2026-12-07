@@ -72,11 +72,11 @@
         <div style="display:flex;justify-content:space-between;align-items:baseline">
           <div><div class="label" style="font:500 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint)">Docks in use</div>
           <div class="val" style="font:600 22px/1.2 var(--mono);margin-top:6px">${d.busy}<span class="t-faint" style="font-size:13px">/${d.docks}</span></div></div>
-          <div style="text-align:right"><div class="t-faint mono" style="font-size:11px">${here.length} drivers</div>
-          <div class="t-faint mono" style="font-size:11px">${here.filter(x => x.status === "available").length} free</div></div>
+          <div style="text-align:right"><div class="t-faint mono" style="font-size:12px">${here.length} drivers</div>
+          <div class="t-faint mono" style="font-size:12px">${here.filter(x => x.status === "available").length} free</div></div>
         </div>
         <div class="meter" style="margin-top:12px"><i class="${pct >= 85 ? "bad" : pct >= 65 ? "warn" : "ok"}" style="width:${pct}%"></i></div>
-        <div class="t-faint" style="font-size:11px;margin-top:8px">${d.region} · ${pct}% occupied</div>
+        <div class="t-faint" style="font-size:12px;margin-top:8px">${d.region} · ${pct}% occupied</div>
       </div></div>`;
   }).join("");
 
@@ -84,14 +84,14 @@
     const pct = Math.round(d.hosLeft / d.hosTotal * 100);
     const cls = pct <= 20 ? "bad" : pct <= 40 ? "warn" : "ok";
     return `<tr>
-      <td class="t-strong">${d.name} <span class="t-faint mono" style="font-size:11px">${d.id}</span></td>
+      <td class="t-strong">${d.name} <span class="t-faint mono" style="font-size:12px">${d.id}</span></td>
       <td class="t-mono t-dim">${d.depot}</td>
       <td class="t-mono">${d.vehicle}</td>
       <td class="t-dim">${d.type}</td>
       <td>${U.tag(d.status)}</td>
       <td><div class="hos"><span class="t-mono" style="width:44px">${d.hosLeft.toFixed(1)}h</span><div class="meter bar"><i class="${cls}" style="width:${pct}%"></i></div></div></td>
       <td class="t-mono">${d.load ? `<a class="link" href="shipment.html?id=${d.load}">${d.load}</a>` : "<span class='t-faint'>—</span>"}</td>
-      <td class="t-faint mono" style="font-size:11px">${d.phone}</td>
+      <td class="t-faint mono" style="font-size:12px">${d.phone}</td>
     </tr>`;
   }).join("");
 

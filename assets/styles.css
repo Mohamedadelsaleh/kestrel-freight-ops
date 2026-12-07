@@ -80,7 +80,7 @@ code,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .btn.ghost{background:transparent}
 .btn.sm{padding:5px 9px;font-size:11px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.link{color:var(--cyan)}
+.link{color:var(--cyan);display:inline-flex;align-items:center;min-height:24px;padding:2px 0}
 .link:hover{text-decoration:underline}
 
 .tag{display:inline-flex;align-items:center;gap:5px;font:500 10px/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;
@@ -108,6 +108,7 @@ td.t-strong,td.t-mono{white-space:nowrap}
 tbody tr:hover{background:rgba(255,255,255,.022)}
 tbody tr.sel{background:rgba(194,240,74,.06);box-shadow:inset 2px 0 0 var(--lime)}
 td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.t-faint.mono{font-size:12px}
 .t-strong{font-weight:500;color:#fff}
 .t-dim{color:var(--text-dim)}
 .t-faint{color:var(--text-faint)}
@@ -211,7 +212,8 @@ footer.foot a{color:var(--text-dim)}
   .board,.grid-2,.grid-3{grid-template-columns:1fr}
   .split,.split-panel{grid-template-columns:1fr}
   td.t-faint.mono,.t-faint{font-size:12px}
-  .chip{padding:7px 12px;font-size:12px}
+  .chip{padding:7px 12px;font-size:12px;min-height:30px;display:inline-flex;align-items:center}
+  .btn,.filters button{min-height:30px}
   .btn.sm{padding:7px 10px;font-size:12px}
 }
 
@@ -222,10 +224,13 @@ footer.foot a{color:var(--text-dim)}
     border-right:0;border-top:1px solid var(--line);background:rgba(9,13,18,.97);backdrop-filter:blur(10px);
     padding:0 0 env(safe-area-inset-bottom,0)}
   .rail .brand,.rail .sep,.rail .rail-foot,.rail>div[style]{display:none}
-  .nav{flex-direction:row;gap:0;padding:0;overflow-x:auto;scrollbar-width:none}
-  .nav::-webkit-scrollbar{display:none}
-  .nav a{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;justify-content:center;padding:9px 2px;border-radius:0;
-    font-size:10px;letter-spacing:-.01em;line-height:1.1;text-align:center;min-height:52px}
+  .rail .nav{flex:1 1 100%;width:100%;flex-direction:row;gap:0;padding:0}
+  /* six sections at 390: numbers only, the current one carries its word */
+  .nav a{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;justify-content:center;padding:8px 2px;border-radius:0;
+    font-size:10px;letter-spacing:.02em;line-height:1.1;text-align:center;min-height:52px;overflow:hidden}
+  .nav a .lbl{display:none}
+  .nav a.on{flex:0 0 auto;min-width:84px;padding:8px 10px;background:transparent}
+  .nav a.on .lbl{display:block;font-size:10px;letter-spacing:.02em;white-space:nowrap}
   .nav a .glyph{font-size:10px}
   .nav a.on{background:transparent;color:#fff;box-shadow:inset 0 -2px 0 var(--lime)}
   body{padding-bottom:60px}
@@ -249,7 +254,8 @@ footer.foot a{color:var(--text-dim)}
   table.stack tr:last-child{border-bottom:0}
   table.stack tr:hover{background:rgba(255,255,255,.022)}
   table.stack td{display:flex;align-items:baseline;justify-content:space-between;gap:14px;
-    padding:3px 0;border:0;font-size:13px;text-align:right}
+    padding:3px 0;border:0;font-size:13px;text-align:right;white-space:normal;min-width:0}
+  table.stack td.t-mono,table.stack td.t-strong{white-space:normal;overflow-wrap:anywhere}
   table.stack td:before{content:attr(data-label);flex:0 0 auto;text-align:left;
     font:500 10px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--text-faint)}
   table.stack td.num{text-align:right}

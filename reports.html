@@ -114,7 +114,7 @@
     document.getElementById("lanes").innerHTML = KF.lanes.slice().sort((a, b) => b.otd - a.otd).map(l => `
       <div class="lane-row">
         <div><div class="name mono" style="font-size:12px">${l.name}</div>
-          <div class="t-faint" style="font-size:11px">${l.loads} loads · ${l.avgH.toFixed(1)}h average</div></div>
+          <div class="t-faint" style="font-size:12px">${l.loads} loads · ${l.avgH.toFixed(1)}h average</div></div>
         <div class="meter"><i class="${l.otd >= 92 ? "ok" : l.otd >= 85 ? "warn" : "bad"}" style="width:${l.otd}%"></i></div>
         <div class="pct">${l.otd}%</div>
       </div>`).join("");

@@ -78,14 +78,14 @@
         <div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             ${U.tag(i.severity)}
-            <span class="mono t-faint" style="font-size:11px">${i.id}</span>
+            <span class="mono t-faint" style="font-size:12px">${i.id}</span>
             <a class="link t-mono" style="font-size:12px" href="shipment.html?id=${i.load}">${i.load}</a>
-            <span class="t-faint mono" style="font-size:11px">${i.depot} · ${U.rel(i.openedMin)}</span>
+            <span class="t-faint mono" style="font-size:12px">${i.depot} · ${U.rel(i.openedMin)}</span>
             ${U.tag(i.status)}
           </div>
           <div style="font-weight:500;margin:8px 0 4px;font-size:14px">${i.type}</div>
           <div class="t-dim" style="font-size:12.5px;max-width:74ch">${i.detail}</div>
-          <div class="t-faint mono" style="font-size:11px;margin-top:8px">Owner: ${i.owner}</div>
+          <div class="t-faint mono" style="font-size:12px;margin-top:8px">Owner: ${i.owner}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;justify-content:center">
           ${i.status === "open" ? `<button class="btn sm" data-ack="${i.id}">Acknowledge</button>` : ""}
