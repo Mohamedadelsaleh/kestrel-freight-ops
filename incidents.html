@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exceptions · Kestrel Freight Ops</title>
+<meta name="description" content="Exception log for the network: severity, owner, ageing and resolution.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="incidents.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Exceptions"></header>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Exceptions</h1><div class="sub" id="sub">Everything that went wrong today, who owns it, and whether it is closed.</div></div>
+        <div class="actions"><button class="btn" id="reset">Reset demo state</button></div>
+      </div>
+
+      <section class="kpis" id="kpis"></section>
+
+      <section class="card">
+        <div class="filters">
+          <div class="chips" id="sevchips"></div>
+          <div class="chips" id="statechips"></div>
+          <div class="field" style="margin-left:auto"><label for="f-depot">Depot</label>
+            <select id="f-depot"><option value="">All</option></select></div>
+        </div>
+        <div class="card-b flush" id="list"></div>
+        <div class="card-b" style="border-top:1px solid var(--line-soft)"><span class="mono t-faint" id="count"></span></div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every exception here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const state = { sev: "", st: "", depot: "" };
+  const sevs = ["", "high", "medium", "low"];
+  const sts = ["", "open", "acknowledged", "resolved"];
+
+  document.getElementById("f-depot").innerHTML += KF.depots.map(d => `<option value="${d.code}">${d.code} · ${d.name}</option>`).join("");
+  document.getElementById("sevchips").innerHTML = sevs.map(s => `<button class="chip ${s === "" ? "on" : ""}" data-sev="${s}">${s || "Any severity"}</button>`).join("");
+  document.getElementById("statechips").innerHTML = sts.map(s => `<button class="chip ${s === "" ? "on" : ""}" data-st="${s}">${s || "Any state"}</button>`).join("");
+
+  function rows() {
+    let r = U.incidents();
+    if (state.sev) r = r.filter(i => i.severity === state.sev);
+    if (state.st) r = r.filter(i => i.status === state.st);
+    if (state.depot) r = r.filter(i => i.depot === state.depot);
+    const rank = { high: 0, medium: 1, low: 2 };
+    return r.sort((a, b) => (rank[a.severity] - rank[b.severity]) || (a.openedMin - b.openedMin));
+  }
+
+  function render() {
+    const all = U.incidents();
+    const open = all.filter(i => i.status === "open").length;
+    const ack = all.filter(i => i.status === "acknowledged").length;
+    const res = all.filter(i => i.status === "resolved").length;
+    const avg = Math.round(all.reduce((a, i) => a + Math.abs(i.openedMin), 0) / all.length);
+    document.getElementById("sub").textContent = `${open} open · ${ack} acknowledged · ${res} resolved today`;
+    document.getElementById("kpis").innerHTML = [
+      ["Open", open, "needs a decision", open ? "down" : "up"],
+      ["Acknowledged", ack, "owner on it", ""],
+      ["Resolved", res, "closed today", "up"],
+      ["Average age", avg + "m", "across all exceptions", ""],
+      ["Loads affected", new Set(all.map(i => i.load)).size, "of " + KF.loads.length + " on the network", ""]
+    ].map(([l, v, d, c], i) => `<div class="kpi ${i === 0 ? "accent" : ""}"><div class="label">${l}</div><div class="val">${v}</div><div class="delta ${c}">${d}</div></div>`).join("");
+
+    const r = rows();
+    document.getElementById("list").innerHTML = r.map(i => `
+      <div style="padding:14px;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:1fr auto;gap:14px">
+        <div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            ${U.tag(i.severity)}
+            <span class="mono t-faint" style="font-size:11px">${i.id}</span>
+            <a class="link t-mono" style="font-size:12px" href="shipment.html?id=${i.load}">${i.load}</a>
+            <span class="t-faint mono" style="font-size:11px">${i.depot} · ${U.rel(i.openedMin)}</span>
+            ${U.tag(i.status)}
+          </div>
+          <div style="font-weight:500;margin:8px 0 4px;font-size:14px">${i.type}</div>
+          <div class="t-dim" style="font-size:12.5px;max-width:74ch">${i.detail}</div>
+          <div class="t-faint mono" style="font-size:11px;margin-top:8px">Owner: ${i.owner}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;justify-content:center">
+          ${i.status === "open" ? `<button class="btn sm" data-ack="${i.id}">Acknowledge</button>` : ""}
+          ${i.status !== "resolved" ? `<button class="btn sm primary" data-res="${i.id}">Resolve</button>` : `<button class="btn sm ghost" data-reopen="${i.id}">Reopen</button>`}
+        </div>
+      </div>`).join("") || `<div class="empty">No exceptions match those filters.</div>`;
+
+    document.getElementById("count").textContent = r.length + " of " + all.length + " exceptions";
+
+    U.$$("[data-ack]").forEach(b => b.onclick = () => set(b.dataset.ack, "acknowledged"));
+    U.$$("[data-res]").forEach(b => b.onclick = () => set(b.dataset.res, "resolved"));
+    U.$$("[data-reopen]").forEach(b => b.onclick = () => set(b.dataset.reopen, "open"));
+  }
+
+  function set(id, status) {
+    const s = U.incState();
+    if (status === "open") delete s[id]; else s[id] = status;
+    U.store.set("kf.inc", s);
+    U.toast(id + " " + status);
+    render();
+  }
+
+  document.getElementById("sevchips").addEventListener("click", e => {
+    const b = e.target.closest("[data-sev]"); if (!b) return;
+    state.sev = b.dataset.sev;
+    U.$$("#sevchips .chip").forEach(c => c.classList.toggle("on", c === b)); render();
+  });
+  document.getElementById("statechips").addEventListener("click", e => {
+    const b = e.target.closest("[data-st]"); if (!b) return;
+    state.st = b.dataset.st;
+    U.$$("#statechips .chip").forEach(c => c.classList.toggle("on", c === b)); render();
+  });
+  document.getElementById("f-depot").onchange = e => { state.depot = e.target.value; render(); };
+  document.getElementById("reset").onclick = () => {
+    U.store.set("kf.inc", {}); U.store.set("kf.assign", {});
+    U.toast("Demo state reset"); render();
+  };
+  render();
+})();
+</script>
+</body>
+</html>

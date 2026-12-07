@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet · Kestrel Freight Ops</title>
+<meta name="description" content="Drivers, hours remaining, vehicles and depot capacity across four depots.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="fleet.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Fleet"></header>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Fleet</h1><div class="sub">Drivers, vehicles and depot capacity at the start of the day shift.</div></div>
+        <div class="actions"><button class="btn" id="export">Download roster</button></div>
+      </div>
+
+      <section class="kpis" id="kpis"></section>
+
+      <div class="grid-4" id="depotcards"></div>
+
+      <section class="card">
+        <div class="card-h"><h2>Drivers</h2><span class="meta">Sorted by hours remaining</span></div>
+        <div class="card-b flush">
+          <table>
+            <thead><tr><th>Driver</th><th>Base</th><th>Vehicle</th><th>Type</th><th>Status</th><th>Driving hours left</th><th>Load</th><th>Contact</th></tr></thead>
+            <tbody id="drivers"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Vehicles</h2><span class="meta">Service due within 30 days highlighted</span></div>
+        <div class="card-b flush">
+          <table>
+            <thead><tr><th>Registration</th><th>Type</th><th>Base</th><th class="num">Odometer</th><th>Next service</th><th>Status</th></tr></thead>
+            <tbody id="vehicles"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every plate, driver and figure here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const drivers = KF.drivers;
+  const free = drivers.filter(d => d.status === "available").length;
+  const low = drivers.filter(d => d.hosLeft <= 2).length;
+  const kpi = [
+    ["Drivers on shift", drivers.length, `${free} free right now`, ""],
+    ["Low hours", low, "2h or less remaining", low ? "down" : "up"],
+    ["Vehicles", drivers.length, "one per driver on shift", ""],
+    ["Average hours left", (drivers.reduce((a, d) => a + d.hosLeft, 0) / drivers.length).toFixed(1) + "h", "across the shift", ""],
+    ["Depot docks", KF.depots.reduce((a, d) => a + d.docks, 0), "across four sites", ""]
+  ];
+  document.getElementById("kpis").innerHTML = kpi.map(([l, v, d, c], i) => `
+    <div class="kpi ${i === 0 ? "accent" : ""}"><div class="label">${l}</div><div class="val">${v}</div><div class="delta ${c}">${d}</div></div>`).join("");
+
+  document.getElementById("depotcards").innerHTML = KF.depots.map(d => {
+    const pct = Math.round(d.busy / d.docks * 100);
+    const here = drivers.filter(x => x.depot === d.code);
+    return `<div class="card"><div class="card-h"><h2>${d.name}</h2><span class="meta">${d.code}</span></div>
+      <div class="card-b">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div><div class="label" style="font:500 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text-faint)">Docks in use</div>
+          <div class="val" style="font:600 22px/1.2 var(--mono);margin-top:6px">${d.busy}<span class="t-faint" style="font-size:13px">/${d.docks}</span></div></div>
+          <div style="text-align:right"><div class="t-faint mono" style="font-size:11px">${here.length} drivers</div>
+          <div class="t-faint mono" style="font-size:11px">${here.filter(x => x.status === "available").length} free</div></div>
+        </div>
+        <div class="meter" style="margin-top:12px"><i class="${pct >= 85 ? "bad" : pct >= 65 ? "warn" : "ok"}" style="width:${pct}%"></i></div>
+        <div class="t-faint" style="font-size:11px;margin-top:8px">${d.region} · ${pct}% occupied</div>
+      </div></div>`;
+  }).join("");
+
+  document.getElementById("drivers").innerHTML = drivers.slice().sort((a, b) => a.hosLeft - b.hosLeft).map(d => {
+    const pct = Math.round(d.hosLeft / d.hosTotal * 100);
+    const cls = pct <= 20 ? "bad" : pct <= 40 ? "warn" : "ok";
+    return `<tr>
+      <td class="t-strong">${d.name} <span class="t-faint mono" style="font-size:11px">${d.id}</span></td>
+      <td class="t-mono t-dim">${d.depot}</td>
+      <td class="t-mono">${d.vehicle}</td>
+      <td class="t-dim">${d.type}</td>
+      <td>${U.tag(d.status)}</td>
+      <td><div class="hos"><span class="t-mono" style="width:44px">${d.hosLeft.toFixed(1)}h</span><div class="meter bar"><i class="${cls}" style="width:${pct}%"></i></div></div></td>
+      <td class="t-mono">${d.load ? `<a class="link" href="shipment.html?id=${d.load}">${d.load}</a>` : "<span class='t-faint'>—</span>"}</td>
+      <td class="t-faint mono" style="font-size:11px">${d.phone}</td>
+    </tr>`;
+  }).join("");
+
+  const svc = ["12 Jan", "3 Feb", "18 Dec", "9 Jan", "27 Dec", "4 Feb", "21 Dec", "15 Jan", "6 Feb", "30 Dec"];
+  document.getElementById("vehicles").innerHTML = drivers.map((d, i) => {
+    const due = svc[i];
+    const soon = /Dec/.test(due);
+    return `<tr>
+      <td class="t-mono t-strong">${d.vehicle}</td>
+      <td class="t-dim">${d.type}</td>
+      <td class="t-mono t-dim">${d.depot}</td>
+      <td class="num t-dim">${(184000 + i * 12437).toLocaleString("en-GB")} km</td>
+      <td>${soon ? `<span class="tag warn">${due}</span>` : `<span class="t-dim mono">${due}</span>`}</td>
+      <td>${U.tag(i === 2 || i === 7 ? "workshop" : d.status === "available" ? "available" : "on load")}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("export").onclick = () => U.toast("Roster exported for the depot managers");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch board · Kestrel Freight Ops</title>
+<meta name="description" content="Dispatch board for a regional carrier: unplanned loads bucketed by collection window, driver assignment.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="dispatch.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Dispatch"></header>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Dispatch board</h1><div class="sub" id="sub">Unplanned and loading work, bucketed by collection window.</div></div>
+        <div class="actions">
+          <button class="btn" id="toggle">Show unassigned only</button>
+          <button class="btn primary" id="auto">Auto-assign free drivers</button>
+        </div>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="split" style="grid-template-columns:1fr 340px">
+        <section class="board" id="board"></section>
+
+        <section class="card" style="align-self:start">
+          <div class="card-h"><h2 id="panelTitle">Nothing selected</h2><span class="meta">Assign</span></div>
+          <div class="card-b" id="panel">
+            <div class="empty">Pick a load on the board to assign a driver.</div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-h"><h2>Free drivers</h2><span class="meta" id="freemeta"></span></div>
+        <div class="card-b flush">
+          <table><thead><tr><th>Driver</th><th>Base</th><th>Vehicle</th><th>Hours left</th><th>Current load</th><th></th></tr></thead>
+          <tbody id="free"></tbody></table>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every figure here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  let showAll = true;
+  let picked = new URLSearchParams(location.search).get("load") || (window.KFUI.loads().find(l => !l.driverName && l.priority === "high") || {}).id || null;
+
+  const buckets = [
+    { key: "loading", label: "Loading now", test: (l) => l.status === "loading" },
+    { key: "2h", label: "Next 2 hours", test: (l) => l.status === "planned" && l.windowMin <= 120 },
+    { key: "4h", label: "2 – 4 hours", test: (l) => l.status === "planned" && l.windowMin > 120 && l.windowMin <= 240 },
+    { key: "later", label: "Later today", test: (l) => l.status === "planned" && l.windowMin > 240 }
+  ];
+
+  function freeDrivers() {
+    return KF.drivers.filter(d => d.status === "available" && !U.assignments()[d.id]);
+  }
+
+  function render() {
+    const all = U.loads();
+    const pool = showAll ? all : all.filter(l => !l.driverName);
+    const unassigned = all.filter(l => !l.driverName).length;
+    const free = freeDrivers();
+
+    document.getElementById("sub").textContent =
+      `${unassigned} loads without a driver · ${free.length} drivers free · ${all.filter(l => l.status === "planned").length} still to plan`;
+    const urgent = all.filter(l => !l.driverName && l.priority === "high").length;
+    document.getElementById("banner").innerHTML = unassigned
+      ? `<span>⚠</span><div><b>${unassigned} loads have no driver.</b> ${free.length} drivers are free and have hours left.${urgent ? ` ${urgent} of those loads are high priority.` : ""} <a class="link" href="#" id="jump">Show only unassigned</a>.</div>`
+      : `<span>✓</span><div><b>Everything is assigned.</b> ${all.length} loads planned across four depots, nothing waiting on a driver.</div>`;
+    const jump = document.getElementById("jump");
+    if (jump) jump.onclick = (e) => { e.preventDefault(); showAll = false; document.getElementById("toggle").textContent = "Show all loads"; render(); };
+
+    document.getElementById("board").innerHTML = buckets.map(b => {
+      const rows = pool.filter(b.test);
+      const pallets = rows.reduce((a, l) => a + l.pallets, 0);
+      return `<div class="col">
+        <div class="col-h"><b>${b.label}</b><span class="n">${rows.length} · ${pallets}p</span></div>
+        ${rows.map(l => `
+          <div class="load ${l.priority === "high" ? "urgent" : ""} ${picked === l.id ? "picked" : ""}" data-id="${l.id}">
+            <div class="id">${l.id} · ${l.priority}</div>
+            <div class="title">${l.customer}</div>
+            <div class="meta">${l.from} → ${l.to} · ${l.pallets}p · ${(l.kg/1000).toFixed(1)}t</div>
+            <div class="meta" style="color:var(--text-faint)">window ${U.clockOf(l.windowMin)}${l.driverName ? " · " + l.driverName : ""}</div>
+          </div>`).join("") || `<div class="empty" style="padding:18px 12px;font-size:12px">Nothing here.</div>`}
+      </div>`;
+    }).join("");
+
+    U.$$(".load").forEach(el => el.onclick = () => { picked = el.dataset.id; render(); renderPanel(); });
+
+    document.getElementById("free").innerHTML = free.map(d => `
+      <tr><td class="t-strong">${d.name}</td><td class="t-mono t-dim">${d.depot}</td>
+      <td class="t-mono t-dim">${d.vehicle} <span class="t-faint">${d.type}</span></td>
+      <td class="t-mono">${d.hosLeft.toFixed(1)}h</td>
+      <td class="t-faint">—</td>
+      <td style="text-align:right"><button class="btn sm" data-drv="${d.id}">Assign selected</button></td></tr>`).join("")
+      || `<tr><td colspan="6" class="empty">No free drivers. Every available driver is on a load.</td></tr>`;
+    document.getElementById("freemeta").textContent = free.length + " available";
+    U.$$("#free [data-drv]").forEach(b => b.onclick = () => assign(b.dataset.drv));
+  }
+
+  function renderPanel() {
+    const l = picked ? U.loads().find(x => x.id === picked) : null;
+    const title = document.getElementById("panelTitle");
+    const panel = document.getElementById("panel");
+    if (!l) { title.textContent = "Nothing selected"; panel.innerHTML = `<div class="empty">Pick a load on the board to assign a driver.</div>`; return; }
+    title.textContent = l.id;
+    const eligible = KF.drivers.filter(d => d.depot === l.from || d.depot === l.to);
+    panel.innerHTML = `
+      <div style="font-weight:500">${l.customer}</div>
+      <div class="t-dim" style="font-size:12px;margin:4px 0 12px">${l.from} → ${l.to} · ${l.pallets} pallets · ${(l.kg/1000).toFixed(1)}t</div>
+      <dl class="kv" style="margin-bottom:14px">
+        <dt>Window</dt><dd>${U.clockOf(l.windowMin)}</dd>
+        <dt>Priority</dt><dd>${l.priority}</dd>
+        <dt>Status</dt><dd>${l.status}</dd>
+        <dt>Driver</dt><dd>${l.driverName || "unassigned"}</dd>
+      </dl>
+      <div class="field"><label for="p-drv">Assign a driver</label>
+        <select id="p-drv"><option value="">— choose —</option>
+        ${eligible.map(d => `<option value="${d.id}">${d.name} · ${d.vehicle} · ${d.hosLeft.toFixed(1)}h left</option>`).join("")}
+        </select></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary sm" id="p-save">Assign</button>
+        <a class="btn sm ghost" href="shipment.html?id=${l.id}">Open load</a>
+      </div>`;
+    document.getElementById("p-save").onclick = () => {
+      const v = document.getElementById("p-drv").value;
+      if (!v) { U.toast("Choose a driver first"); return; }
+      assign(v);
+    };
+  }
+
+  function assign(driverId) {
+    if (!picked) { U.toast("Pick a load on the board first"); return; }
+    const a = U.assignments();
+    a[picked] = driverId;
+    U.store.set("kf.assign", a);
+    const d = U.driverById(driverId);
+    U.toast(picked + " assigned to " + d.name);
+    render(); renderPanel();
+  }
+
+  document.getElementById("toggle").onclick = (e) => {
+    showAll = !showAll;
+    e.target.textContent = showAll ? "Show unassigned only" : "Show all loads";
+    render();
+  };
+  document.getElementById("auto").onclick = () => {
+    const free = freeDrivers();
+    const pending = U.loads().filter(l => !l.driverName).sort((a, b) => a.windowMin - b.windowMin);
+    const a = U.assignments();
+    let n = 0;
+    pending.forEach(l => {
+      const d = free.find(x => !Object.values(a).includes(x.id) && (x.depot === l.from || x.depot === l.to));
+      if (d) { a[l.id] = d.id; n++; }
+    });
+    U.store.set("kf.assign", a);
+    U.toast(n ? n + " loads assigned to free drivers" : "No free drivers left to assign");
+    render(); renderPanel();
+  };
+
+  render(); renderPanel();
+})();
+</script>
+</body>
+</html>

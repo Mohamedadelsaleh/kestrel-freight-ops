@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live board · Kestrel Freight Ops</title>
+<meta name="description" content="Kestrel Freight operations console: the live load board, exception queue and depot status for a regional carrier.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="index.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Live board"></header>
+    <div class="page">
+      <div class="page-head">
+        <div>
+          <h1>Live board</h1>
+          <div class="sub" id="boardsub">Every load moving or waiting right now, across four depots.</div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="refresh">Refresh board</button>
+          <button class="btn primary" id="handover">Shift handover note</button>
+        </div>
+      </div>
+
+      <section class="kpis" id="kpis"></section>
+
+      <div class="split">
+        <section class="card">
+          <div class="card-h">
+            <h2>Loads in motion</h2>
+            <span class="meta" id="motionmeta"></span>
+            <div class="right"><a class="btn sm ghost" href="shipments.html">All shipments</a></div>
+          </div>
+          <div class="card-b flush">
+            <table>
+              <thead><tr>
+                <th>Load</th><th>Customer</th><th>Lane</th><th class="num">Pallets</th>
+                <th>Driver</th><th class="num">ETA</th><th>Status</th>
+              </tr></thead>
+              <tbody id="motion"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="stack">
+          <section class="card">
+            <div class="card-h"><h2>Exception queue</h2><span class="meta">Open first</span>
+              <div class="right"><a class="btn sm ghost" href="incidents.html">Log</a></div></div>
+            <div class="card-b flush" id="exq"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-h"><h2>Depot status</h2><span class="meta">Dock occupancy</span></div>
+            <div class="card-b flush" id="depots"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-h"><h2>Driver availability</h2><span class="meta">Hours remaining this shift</span>
+          <div class="right"><a class="btn sm ghost" href="fleet.html">Fleet</a></div></div>
+        <div class="card-b flush">
+          <table>
+            <thead><tr><th>Driver</th><th>Depot</th><th>Vehicle</th><th>Status</th><th>Driving hours left</th><th>Load</th></tr></thead>
+            <tbody id="drivers"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier. Every load, customer and figure on this console is invented demo data — <span class="mono">data.js</span> is the whole dataset.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const m = U.metrics();
+
+  document.getElementById("boardsub").textContent =
+    `${U.dayLabel} · ${m.active} loads in motion · ${m.openInc} exceptions open · planner A. Mercer`;
+
+  const kpi = [
+    ["Active loads", m.active, "across 4 depots", ""],
+    ["At risk", m.atRisk, "outside or near window", m.atRisk ? "down" : ""],
+    ["Open exceptions", m.openInc, "awaiting action", m.openInc ? "down" : ""],
+    ["On-time today", m.otd + "%", "loads with no delay", "up"],
+    ["Dock occupancy", Math.round(m.docksBusy / m.docks * 100) + "%", `${m.docksBusy} of ${m.docks} docks`, ""]
+  ];
+  document.getElementById("kpis").innerHTML = kpi.map(([l, v, d, cls], i) => `
+    <div class="kpi ${i === 0 ? "accent" : ""}">
+      <div class="label">${l}</div>
+      <div class="val">${v}</div>
+      <div class="delta ${cls}">${d}</div>
+    </div>`).join("");
+
+  const L = U.loads().filter(l => ["in transit","loading","at risk","exception"].includes(l.status));
+  document.getElementById("motionmeta").textContent = L.length + " loads";
+  document.getElementById("motion").innerHTML = L.sort((a,b)=> (a.etaMin??9e9)-(b.etaMin??9e9)).map(l => `
+    <tr onclick="location.href='shipment.html?id=${l.id}'" style="cursor:pointer">
+      <td class="t-mono"><a class="link" href="shipment.html?id=${l.id}">${l.id}</a></td>
+      <td class="t-strong">${l.customer}</td>
+      <td class="t-mono t-dim">${l.from} → ${l.to}</td>
+      <td class="num">${l.pallets}</td>
+      <td class="t-dim">${l.driverName || "<span class='t-faint'>unassigned</span>"}</td>
+      <td class="num">${l.etaMin == null ? "—" : U.clockOf(l.etaMin)}</td>
+      <td>${U.tag(l.status)}</td>
+    </tr>`).join("") || `<tr><td colspan="7" class="empty">Nothing moving.</td></tr>`;
+
+  const I = U.incidents().filter(i => i.status !== "resolved").sort((a,b)=> a.openedMin - b.openedMin).slice(0,5);
+  document.getElementById("exq").innerHTML = I.map(i => `
+    <div style="padding:11px 14px;border-bottom:1px solid var(--line-soft)">
+      <div style="display:flex;gap:8px;align-items:center">
+        ${U.tag(i.severity)}
+        <a class="link t-mono" href="shipment.html?id=${i.load}" style="font-size:12px">${i.load}</a>
+        <span class="t-faint mono" style="font-size:11px;margin-left:auto">${U.rel(i.openedMin)}</span>
+      </div>
+      <div style="font-weight:500;margin:7px 0 3px">${i.type}</div>
+      <div class="t-dim" style="font-size:12px">${i.detail.length > 96 ? i.detail.slice(0, 96) + "…" : i.detail}</div>
+    </div>`).join("") || `<div class="empty">No open exceptions.</div>`;
+
+  document.getElementById("depots").innerHTML = KF.depots.map(d => {
+    const pct = Math.round(d.busy / d.docks * 100);
+    const cls = pct >= 85 ? "bad" : pct >= 65 ? "warn" : "ok";
+    return `<div class="lane-row" style="grid-template-columns:1fr 110px 60px">
+      <div><div class="name">${d.name}</div><div class="t-faint mono" style="font-size:10.5px">${d.code} · ${d.region}</div></div>
+      <div class="meter"><i class="${cls}" style="width:${pct}%"></i></div>
+      <div class="pct">${d.busy}/${d.docks}</div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("drivers").innerHTML = KF.drivers.slice().sort((a,b)=>a.hosLeft-b.hosLeft).map(d => {
+    const pct = Math.round(d.hosLeft / d.hosTotal * 100);
+    const cls = pct <= 20 ? "bad" : pct <= 40 ? "warn" : "ok";
+    return `<tr>
+      <td class="t-strong">${d.name}</td>
+      <td class="t-mono t-dim">${d.depot}</td>
+      <td class="t-mono t-dim">${d.vehicle} <span class="t-faint">${d.type}</span></td>
+      <td>${U.tag(d.status)}</td>
+      <td><div class="hos"><span class="t-mono" style="width:46px">${d.hosLeft.toFixed(1)}h</span><div class="meter bar"><i class="${cls}" style="width:${pct}%"></i></div></div></td>
+      <td class="t-mono">${d.load ? `<a class="link" href="shipment.html?id=${d.load}">${d.load}</a>` : "<span class='t-faint'>—</span>"}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("refresh").onclick = () => { location.reload(); };
+  document.getElementById("handover").onclick = () => {
+    U.toast("Handover note queued for the 18:00 shift change");
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance · Kestrel Freight Ops</title>
+<meta name="description" content="On-time delivery by depot, lane reliability and exceptions over fourteen days.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="reports.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Performance"></header>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Performance</h1><div class="sub">On-time delivery, lane reliability and exceptions over the last fourteen days.</div></div>
+        <div class="actions">
+          <select id="range" aria-label="Range">
+            <option value="14">Last 14 days</option>
+            <option value="7">Last 7 days</option>
+          </select>
+          <button class="btn" id="csv">Export report</button>
+        </div>
+      </div>
+
+      <section class="kpis" id="kpis"></section>
+
+      <section class="card">
+        <div class="card-h"><h2>On-time delivery by depot</h2><span class="meta">Percentage of loads inside the booked window</span></div>
+        <div class="legend" id="legend"></div>
+        <div class="card-b" style="padding-top:6px"><svg class="chart" id="chart" viewBox="0 0 760 260" role="img" aria-label="On-time delivery by depot over fourteen days"></svg></div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <div class="card-h"><h2>Lane reliability</h2><span class="meta">Ranked by on-time percentage</span></div>
+          <div class="card-b flush" id="lanes"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><h2>Exceptions by type</h2><span class="meta">Today</span></div>
+          <div class="card-b flush" id="types"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-h"><h2>What the numbers say</h2><span class="meta">Planner notes</span></div>
+        <div class="card-b">
+          <p class="note" style="margin-bottom:10px">Avonmouth to Leeds is the weakest lane at 79%, and it is also the longest run on the network at 5h 06m average. Dartford to Avonmouth sits just above it at 83% on 3h 24m.</p>
+          <p class="note" style="margin-bottom:10px">Leeds is running at 4 of 11 docks with the most reliable lane on the board, Leeds to Rugby at 96%. Overflow from Rugby, which is at 15 of 22, can be re-routed north without adding a trailer.</p>
+          <p class="note">Averages are calculated from the load list on this console, not from a data warehouse: the figures move when the demo data changes.</p>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every figure here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const COLORS = { DAR: "#c2f04a", RUG: "#5cc8f0", LDS: "#ffb020", AVO: "#a78bfa" };
+  let days = 14;
+
+  function series() { return KF.otd.slice(-days); }
+
+  function drawChart() {
+    const data = series();
+    const W = 760, H = 260, pad = { t: 14, r: 16, b: 30, l: 38 };
+    const yMin = 76, yMax = 100;
+    const x = (i) => pad.l + (i * (W - pad.l - pad.r)) / (data.length - 1);
+    const y = (v) => pad.t + (1 - (v - yMin) / (yMax - yMin)) * (H - pad.t - pad.b);
+    const keys = ["DAR", "RUG", "LDS", "AVO"];
+    let svg = "";
+    [80, 85, 90, 95, 100].forEach(v => {
+      svg += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="#1a2632" stroke-width="1"/>`;
+      svg += `<text x="${pad.l - 8}" y="${y(v) + 3.5}" fill="#63758a" font-size="10" font-family="Plex Mono, monospace" text-anchor="end">${v}</text>`;
+    });
+    data.forEach((d, i) => {
+      if (i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 10}" fill="#63758a" font-size="10" font-family="Plex Mono, monospace" text-anchor="middle">${d.day}</text>`;
+    });
+    keys.forEach(k => {
+      const pts = data.map((d, i) => `${x(i)},${y(d[k])}`).join(" ");
+      svg += `<polyline points="${pts}" fill="none" stroke="${COLORS[k]}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>`;
+      const last = data[data.length - 1];
+      svg += `<circle cx="${x(data.length - 1)}" cy="${y(last[k])}" r="3" fill="${COLORS[k]}"/>`;
+    });
+    document.getElementById("chart").innerHTML = svg;
+    document.getElementById("legend").innerHTML = keys.map(k =>
+      `<span><i style="background:${COLORS[k]}"></i>${U.depotBy(k).name}</span>`).join("");
+  }
+
+  function render() {
+    const data = series();
+    const today = data[data.length - 1];
+    const avg = (k) => Math.round(data.reduce((a, d) => a + d[k], 0) / data.length);
+    const network = Math.round((today.DAR + today.RUG + today.LDS + today.AVO) / 4);
+    const week = Math.round((avg("DAR") + avg("RUG") + avg("LDS") + avg("AVO")) / 4);
+    const L = U.loads();
+    const ex = U.incidents();
+    const delayed = L.filter(l => l.delay > 0).length;
+
+    document.getElementById("kpis").innerHTML = [
+      ["Network on-time", network + "%", "today, four depots", network >= week ? "up" : "down"],
+      [`${days}-day average`, week + "%", "weighted across depots", ""],
+      ["Loads delayed", delayed, "of " + L.length + " on the board", delayed ? "down" : "up"],
+      ["Average delay", Math.round(L.reduce((a, l) => a + l.delay, 0) / L.filter(l => l.delay > 0).length) + "m", "on delayed loads only", ""],
+      ["Exceptions per 100", (ex.length / L.length * 100).toFixed(1), ex.length + " logged today", ""]
+    ].map(([l, v, d, c], i) => `<div class="kpi ${i === 0 ? "accent" : ""}"><div class="label">${l}</div><div class="val">${v}</div><div class="delta ${c}">${d}</div></div>`).join("");
+
+    document.getElementById("lanes").innerHTML = KF.lanes.slice().sort((a, b) => b.otd - a.otd).map(l => `
+      <div class="lane-row">
+        <div><div class="name mono" style="font-size:12px">${l.name}</div>
+          <div class="t-faint" style="font-size:11px">${l.loads} loads · ${l.avgH.toFixed(1)}h average</div></div>
+        <div class="meter"><i class="${l.otd >= 92 ? "ok" : l.otd >= 85 ? "warn" : "bad"}" style="width:${l.otd}%"></i></div>
+        <div class="pct">${l.otd}%</div>
+      </div>`).join("");
+
+    const byType = {};
+    ex.forEach(i => { byType[i.type] = (byType[i.type] || 0) + 1; });
+    const max = Math.max(...Object.values(byType));
+    document.getElementById("types").innerHTML = Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([t, n]) => `
+      <div class="lane-row" style="grid-template-columns:1fr 92px 40px">
+        <div class="name">${t}</div>
+        <div class="meter"><i style="width:${(n / max) * 100}%"></i></div>
+        <div class="pct">${n}</div>
+      </div>`).join("");
+
+    drawChart();
+  }
+
+  document.getElementById("range").onchange = (e) => { days = +e.target.value; render(); };
+  document.getElementById("csv").onclick = () => {
+    const head = "day,DAR,RUG,LDS,AVO";
+    const body = series().map(d => [d.day, d.DAR, d.RUG, d.LDS, d.AVO].join(","));
+    const blob = new Blob([[head, ...body].join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "kestrel-otd.csv"; a.click();
+    U.toast("Performance report exported");
+  };
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipments · Kestrel Freight Ops</title>
+<meta name="description" content="Every load on the Kestrel Freight network: filter by status, depot and priority, then open a load.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="shipments.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Shipments"></header>
+    <div class="page">
+      <div class="page-head">
+        <div><h1>Shipments</h1><div class="sub" id="sub">Every load on the network today.</div></div>
+        <div class="actions">
+          <button class="btn" id="clear">Clear filters</button>
+          <button class="btn primary" id="csv">Export CSV</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="filters">
+          <div class="chips" id="statuschips"></div>
+          <div class="field" style="margin-left:auto"><label for="f-depot">Origin</label>
+            <select id="f-depot"><option value="">All depots</option></select></div>
+          <div class="field"><label for="f-prio">Priority</label>
+            <select id="f-prio"><option value="">Any</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></div>
+          <div class="field"><label for="f-q">Search</label>
+            <input id="f-q" type="search" placeholder="Load, customer, reference"></div>
+        </div>
+        <div class="card-b flush">
+          <table>
+            <thead><tr>
+              <th data-sort="id">Load</th>
+              <th data-sort="customer">Customer</th>
+              <th data-sort="lane">Lane</th>
+              <th class="num" data-sort="pallets">Pallets</th>
+              <th class="num" data-sort="kg">Weight</th>
+              <th data-sort="driverName">Driver</th>
+              <th class="num" data-sort="etaMin">ETA</th>
+              <th class="num" data-sort="delay">Delay</th>
+              <th data-sort="status">Status</th>
+            </tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="card-b" style="display:flex;gap:14px;align-items:center;border-top:1px solid var(--line-soft)">
+          <span class="mono t-faint" id="count"></span>
+          <span class="t-faint" style="font-size:12px" id="summary"></span>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every figure here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const params = new URLSearchParams(location.search);
+  const state = {
+    status: params.get("status") || "",
+    depot: params.get("from") || "",
+    prio: "",
+    q: params.get("q") || "",
+    sort: "etaMin",
+    dir: 1
+  };
+  const statuses = ["", "planned", "loading", "in transit", "at risk", "exception", "delivered"];
+
+  document.getElementById("f-depot").innerHTML += KF.depots.map(d => `<option value="${d.code}">${d.code} · ${d.name}</option>`).join("");
+  document.getElementById("f-depot").value = state.depot;
+  document.getElementById("f-q").value = state.q;
+
+  document.getElementById("statuschips").innerHTML = statuses.map(s =>
+    `<button class="chip ${state.status === s ? "on" : ""}" data-status="${s}">${s || "All"}</button>`).join("");
+
+  function apply() {
+    let rows = U.loads();
+    if (state.status) rows = rows.filter(l => l.status === state.status);
+    if (state.depot) rows = rows.filter(l => l.from === state.depot || l.to === state.depot);
+    if (state.prio) rows = rows.filter(l => l.priority === state.prio);
+    if (state.q) {
+      const q = state.q.toLowerCase();
+      rows = rows.filter(l => [l.id, l.customer, l.ref, l.lane, l.driverName || ""].join(" ").toLowerCase().includes(q));
+    }
+    rows.sort((a, b) => {
+      const k = state.sort;
+      let av = a[k], bv = b[k];
+      if (k === "etaMin") { av = av == null ? 9e9 : av; bv = bv == null ? 9e9 : bv; }
+      if (typeof av === "string") return av.localeCompare(bv) * state.dir;
+      return (av - bv) * state.dir;
+    });
+    return rows;
+  }
+
+  function render() {
+    const rows = apply();
+    document.getElementById("rows").innerHTML = rows.map(l => `
+      <tr onclick="location.href='shipment.html?id=${l.id}'" style="cursor:pointer">
+        <td class="t-mono"><a class="link" href="shipment.html?id=${l.id}">${l.id}</a></td>
+        <td class="t-strong">${l.customer}</td>
+        <td class="t-mono t-dim">${l.from} → ${l.to}</td>
+        <td class="num">${l.pallets}</td>
+        <td class="num t-dim">${(l.kg / 1000).toFixed(1)}t</td>
+        <td class="t-dim">${l.driverName || "<span class='t-faint'>unassigned</span>"}</td>
+        <td class="num">${l.etaMin == null ? "—" : U.clockOf(l.etaMin)}</td>
+        <td class="num ${l.delay > 0 ? "" : "t-faint"}" style="${l.delay > 0 ? "color:var(--red)" : ""}">${l.delay > 0 ? "+" + l.delay + "m" : "on time"}</td>
+        <td>${U.tag(l.status)}</td>
+      </tr>`).join("") || `<tr><td colspan="9" class="empty">No loads match those filters.</td></tr>`;
+
+    document.getElementById("count").textContent = rows.length + " of " + KF.loads.length + " loads";
+    const pallets = rows.reduce((a, l) => a + l.pallets, 0);
+    const kg = rows.reduce((a, l) => a + l.kg, 0);
+    document.getElementById("summary").textContent = `· ${pallets} pallets · ${(kg / 1000).toFixed(1)} tonnes`;
+    document.getElementById("sub").textContent = `Every load on the network today — ${KF.loads.length} in total.`;
+  }
+
+  document.getElementById("statuschips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-status]"); if (!b) return;
+    state.status = b.dataset.status;
+    U.$$("#statuschips .chip").forEach(c => c.classList.toggle("on", c === b));
+    render();
+  });
+  document.getElementById("f-depot").onchange = (e) => { state.depot = e.target.value; render(); };
+  document.getElementById("f-prio").onchange = (e) => { state.prio = e.target.value; render(); };
+  document.getElementById("f-q").oninput = (e) => { state.q = e.target.value; render(); };
+  document.getElementById("clear").onclick = () => {
+    state.status = state.depot = state.prio = state.q = "";
+    document.getElementById("f-depot").value = "";
+    document.getElementById("f-prio").value = "";
+    document.getElementById("f-q").value = "";
+    U.$$("#statuschips .chip").forEach(c => c.classList.toggle("on", c.dataset.status === ""));
+    history.replaceState(null, "", "shipments.html");
+    render();
+  };
+  U.$$("th[data-sort]").forEach(th => th.onclick = () => {
+    const k = th.dataset.sort;
+    state.dir = state.sort === k ? -state.dir : 1;
+    state.sort = k;
+    render();
+  });
+  document.getElementById("csv").onclick = () => {
+    const rows = apply();
+    const head = ["id","customer","lane","pallets","kg","driver","eta","delay","status"];
+    const body = rows.map(l => [l.id, l.customer, l.lane, l.pallets, l.kg, l.driverName || "", l.etaMin == null ? "" : U.clockOf(l.etaMin), l.delay, l.status].join(","));
+    const blob = new Blob([[head.join(","), ...body].join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kestrel-loads.csv";
+    a.click();
+    U.toast(rows.length + " loads exported");
+  };
+  render();
+})();
+</script>
+</body>
+</html>

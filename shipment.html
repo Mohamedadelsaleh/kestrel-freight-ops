@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load detail · Kestrel Freight Ops</title>
+<meta name="description" content="One load in detail: progress, scan history, driver assignment and consignee details.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" data-nav="shipments.html"></aside>
+  <div class="main">
+    <header class="topbar" data-crumb="Shipments / Load"></header>
+    <div class="page" id="page">
+      <div class="page-head">
+        <div>
+          <div class="crumb" style="margin-bottom:6px"><a class="link" href="shipments.html">Shipments</a> <span style="color:var(--line)">/</span> <span id="idcrumb"></span></div>
+          <h1 id="title">Load</h1>
+          <div class="sub" id="subtitle"></div>
+        </div>
+        <div class="actions" id="actions"></div>
+      </div>
+
+      <div class="split">
+        <div class="stack">
+          <section class="card">
+            <div class="card-h"><h2>Progress</h2><span class="meta" id="progmeta"></span></div>
+            <div class="card-b" id="progress"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-h"><h2>Scan history</h2><span class="meta">Most recent first</span></div>
+            <div class="card-b"><ul class="timeline" id="timeline"></ul></div>
+          </section>
+
+          <section class="card">
+            <div class="card-h"><h2>Exceptions on this load</h2><div class="right"><a class="btn sm ghost" href="incidents.html">All exceptions</a></div></div>
+            <div class="card-b flush" id="exceptions"></div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="card">
+            <div class="card-h"><h2>Assignment</h2><span class="meta">Dispatch</span></div>
+            <div class="card-b" id="assign"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-h"><h2>Load sheet</h2></div>
+            <div class="card-b"><dl class="kv" id="facts"></dl></div>
+          </section>
+
+          <section class="card">
+            <div class="card-h"><h2>Consignee</h2></div>
+            <div class="card-b" id="customer"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <footer class="foot">Kestrel Freight is a fictional carrier; every figure here is invented demo data.</footer>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function(){
+  const U = window.KFUI, KF = window.KF;
+  const id = new URLSearchParams(location.search).get("id") || KF.loads[0].id;
+  const l = U.loads().find(x => x.id === id);
+
+  if (!l) {
+    document.getElementById("page").innerHTML = `<div class="empty">No load with that reference. <a class="link" href="shipments.html">Back to shipments</a>.</div>`;
+    return;
+  }
+
+  document.title = l.id + " · Kestrel Freight Ops";
+  document.getElementById("idcrumb").textContent = l.id;
+  document.getElementById("title").textContent = l.customer + " · " + l.from + " → " + l.to;
+  document.getElementById("subtitle").innerHTML =
+    `${l.pallets} pallets · ${(l.kg/1000).toFixed(1)} tonnes · booked window ${U.clockOf(l.windowMin)} · ${U.tag(l.priority)} priority`;
+  document.getElementById("actions").innerHTML = `
+    <button class="btn" id="print">Print load note</button>
+    <a class="btn primary" href="dispatch.html?load=${l.id}">Reassign</a>`;
+
+  /* progress: origin → hub → destination */
+  const hub = ["DAR","RUG","LDS","AVO"].includes(l.from) ? "RUG" : "DAR";
+  const stages = [
+    { name: "Collected", where: U.depotBy(l.from).name, at: -250 },
+    { name: "Linehaul", where: l.from + " → " + hub, at: -210 },
+    { name: "At hub", where: U.depotBy(hub).name, at: -120 },
+    { name: "Final leg", where: hub + " → " + l.to, at: -45 },
+    { name: "Delivered", where: U.depotBy(l.to).name, at: l.etaMin ?? l.windowMin }
+  ];
+  const idx = { planned: 0, loading: 1, "in transit": 3, "at risk": 3, exception: 3, delivered: 5 }[l.status] ?? 1;
+  document.getElementById("progmeta").textContent = l.etaMin == null ? "not dispatched" : "ETA " + U.clockOf(l.etaMin);
+  document.getElementById("progress").innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(${stages.length},1fr);gap:0;position:relative">
+      ${stages.map((s, i) => {
+        const done = i < idx, cur = i === idx;
+        const col = done ? "var(--lime)" : cur ? "var(--amber)" : "var(--line)";
+        return `<div style="position:relative;padding-top:18px">
+          <div style="position:absolute;top:5px;left:0;right:0;height:1px;background:${i === 0 ? "transparent" : col}"></div>
+          <div style="position:absolute;top:0;left:0;width:11px;height:11px;border-radius:50%;background:${done ? "var(--lime)" : cur ? "var(--amber)" : "var(--panel-3)"};border:1px solid ${col}"></div>
+          <div style="font:500 11px/1.3 var(--mono);color:${done ? "var(--text)" : cur ? "var(--amber)" : "var(--text-faint)"}">${s.name}</div>
+          <div style="font-size:11px;color:var(--text-faint);margin-top:3px">${s.where}</div>
+          <div style="font:500 10px/1 var(--mono);color:var(--text-faint);margin-top:5px">${U.clockOf(s.at)}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+
+  /* scan history */
+  const scans = [
+    { at: -300, what: "Load created", where: "Planner A. Mercer · " + l.ref },
+    { at: -250, what: "Collected at origin", where: U.depotBy(l.from).name + " · dock scan" },
+    { at: -210, what: "Departed origin", where: l.from + " gate · " + (l.vehicle || "vehicle pending") },
+    { at: -120, what: "Arrived hub", where: U.depotBy(hub).name + " · inbound scan" },
+    { at: -45, what: "Out for delivery", where: hub + " → " + l.to + " · route released" }
+  ];
+  if (l.delay > 0) scans.push({ at: -12, what: "Delay logged", where: "+" + l.delay + " minutes against the booked window" });
+  document.getElementById("timeline").innerHTML = scans.slice().reverse().map((s, i) => `
+    <li class="${i === 0 ? "now" : "done"}">
+      <div class="when">${U.clockOf(s.at)} · ${U.rel(s.at)}</div>
+      <div class="what">${s.what}</div>
+      <div class="where">${s.where}</div>
+    </li>`).join("");
+
+  /* exceptions */
+  const ex = U.incidents().filter(i => i.load === l.id);
+  document.getElementById("exceptions").innerHTML = ex.length ? ex.map(i => `
+    <div style="padding:11px 14px;border-bottom:1px solid var(--line-soft)">
+      <div style="display:flex;gap:8px;align-items:center">${U.tag(i.severity)}<span class="mono t-faint" style="font-size:11px">${i.id}</span>
+      <span style="margin-left:auto">${U.tag(i.status)}</span></div>
+      <div style="font-weight:500;margin:7px 0 3px">${i.type}</div>
+      <div class="t-dim" style="font-size:12px">${i.detail}</div>
+    </div>`).join("") : `<div class="empty">No exceptions recorded against this load.</div>`;
+
+  /* assignment */
+  function renderAssign() {
+    const cur = l.driver;
+    const eligible = KF.drivers.filter(d => d.depot === l.from || d.depot === l.to);
+    document.getElementById("assign").innerHTML = `
+      <div class="t-dim" style="font-size:12px;margin-bottom:10px">${cur ? "Assigned to <b style='color:var(--text)'>" + (U.driverById(cur)?.name || cur) + "</b> on " + (U.driverById(cur)?.vehicle || "—") : "No driver assigned to this load."}</div>
+      <div class="field"><label for="drv">Assign driver</label>
+        <select id="drv">
+          <option value="">— choose —</option>
+          ${eligible.map(d => `<option value="${d.id}" ${d.id === cur ? "selected" : ""}>${d.name} · ${d.vehicle} · ${d.hosLeft.toFixed(1)}h left</option>`).join("")}
+        </select>
+      </div>
+      <button class="btn primary sm" id="save" style="margin-top:10px">Save assignment</button>
+      <div class="note" style="margin-top:12px">Only drivers based at ${l.from} or ${l.to} are listed. Assignments are held in this browser for the demo.</div>`;
+    document.getElementById("save").onclick = () => {
+      const v = document.getElementById("drv").value;
+      const a = U.assignments();
+      if (v) a[l.id] = v; else delete a[l.id];
+      U.store.set("kf.assign", a);
+      const d = v ? U.driverById(v) : null;
+      U.toast(d ? l.id + " assigned to " + d.name : l.id + " returned to the pool");
+      renderAssign();
+    };
+  }
+  renderAssign();
+
+  /* facts */
+  document.getElementById("facts").innerHTML = [
+    ["Load", l.id], ["Customer ref", l.ref], ["Lane", l.lane],
+    ["Pallets", l.pallets], ["Weight", (l.kg / 1000).toFixed(1) + " t"],
+    ["Temperature", l.temp ? l.temp + " °C controlled" : "ambient"],
+    ["Window", U.clockOf(l.windowMin)], ["ETA", l.etaMin == null ? "—" : U.clockOf(l.etaMin)],
+    ["Delay", l.delay > 0 ? "+" + l.delay + " min" : "none"],
+    ["Vehicle", l.vehicle || "—"], ["Driver", l.driverName || "unassigned"]
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+
+  document.getElementById("customer").innerHTML = `
+    <div style="font-weight:500;font-size:14px">${l.customer}</div>
+    <div class="t-dim" style="font-size:12px;margin-top:4px">Receiving at ${U.depotBy(l.to).name} · booking ${l.ref}</div>
+    <dl class="kv" style="margin-top:12px">
+      <dt>Window</dt><dd>${U.clockOf(l.windowMin)}</dd>
+      <dt>Booking</dt><dd>${l.ref}</dd>
+      <dt>Account</dt><dd>${l.customer.split(" ")[0].toUpperCase().slice(0,3)}-${(l.kg % 900 + 100)}</dd>
+    </dl>`;
+
+  document.getElementById("print").onclick = () => U.toast("Load note " + l.id + " sent to the depot printer");
+})();
+</script>
+</body>
+</html>
