@@ -102,6 +102,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 thead th{position:sticky;top:0;z-index:1;text-align:left;font:500 10px/1 var(--mono);text-transform:uppercase;letter-spacing:.12em;
   color:var(--text-faint);background:var(--panel-2);border-bottom:1px solid var(--line);padding:9px 12px;white-space:nowrap}
 tbody td{padding:10px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+td.t-strong,td.t-mono{white-space:nowrap}
 tbody tr:hover{background:rgba(255,255,255,.022)}
 tbody tr.sel{background:rgba(194,240,74,.06);box-shadow:inset 2px 0 0 var(--lime)}
 td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -124,7 +125,7 @@ select:focus,input:focus{outline:1px solid rgba(194,240,74,.5);border-color:rgba
 .chip{border:1px solid var(--line);border-radius:20px;padding:5px 10px;font:500 11px/1 var(--sans);color:var(--text-dim);cursor:pointer;background:var(--panel-2)}
 .chip.on{background:rgba(194,240,74,.14);border-color:rgba(194,240,74,.4);color:var(--lime)}
 
-.split{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:start}
+.split{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr);gap:18px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:18px}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
@@ -183,6 +184,9 @@ select:focus,input:focus{outline:1px solid rgba(194,240,74,.5);border-color:rgba
 footer.foot{padding:18px 22px 26px;color:var(--text-faint);font:400 11px/1.6 var(--mono);border-top:1px solid var(--line-soft);margin-top:auto}
 footer.foot a{color:var(--text-dim)}
 
+@media (max-width:1240px){
+  .split{grid-template-columns:1fr}
+}
 @media (max-width:1180px){
   .kpis,.grid-4{grid-template-columns:repeat(2,1fr)}
   .split,.grid-2,.grid-3{grid-template-columns:1fr}
