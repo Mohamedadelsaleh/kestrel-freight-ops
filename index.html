@@ -7,6 +7,7 @@
 <meta name="description" content="Kestrel Freight operations console: the live load board, exception queue and depot status for a regional carrier.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/work-strip.css">
 </head>
 <body>
 <div class="shell">
@@ -71,10 +72,26 @@
       </section>
     </div>
     <footer class="foot">Kestrel Freight is a fictional carrier. Every load, customer and figure on this console is invented demo data — <span class="mono">data.js</span> is the whole dataset.</footer>
+
+    <section class="ws-band" aria-labelledby="ws-band-title">
+      <div class="ws-inner">
+        <div data-work-strip="console" data-work-self="kestrel"></div>
+      </div>
+    </section>
   </div>
 </div>
 <script src="assets/data.js"></script>
+<script>
+window.WorkStripConfig = { console: {
+  kicker: "about this build",
+  title: "Built by Mohamed Adel",
+  sub: "Kestrel Freight is a fictional carrier and this console is a demo. The rest of the set, live:",
+  label: "More of my work"
+}};
+</script>
 <script src="assets/app.js"></script>
+<script src="assets/work-data.js"></script>
+<script src="assets/work-strip.js"></script>
 <script>
 (function(){
   const U = window.KFUI, KF = window.KF;

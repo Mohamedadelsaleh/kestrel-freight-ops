@@ -209,3 +209,18 @@ footer.foot a{color:var(--text-dim)}
   table{min-width:620px}
   .card-b.flush{overflow-x:auto}
 }
+
+/* ---- more of the work (shared component, console styling) ---- */
+.ws-band{border-top:1px solid var(--line);background:linear-gradient(180deg,#0b1219,#080c11);padding:26px 22px 34px}
+.ws-inner{max-width:1560px;margin:0 auto}
+.ws-band .ws{
+  --ws-ink:var(--text); --ws-dim:var(--text-faint); --ws-line:var(--line);
+  --ws-accent:var(--lime); --ws-bg-on:#0a1206; --ws-radius:6px; --ws-gap:16px;
+  --ws-font:var(--sans);
+}
+.ws-band .ws-kicker{color:var(--text-faint)}
+.ws-band .ws-title{font-family:var(--sans);text-transform:none;letter-spacing:-.02em;font-size:clamp(20px,2.4vw,26px)}
+.ws-band .ws-shot{border-color:var(--line);box-shadow:0 10px 24px -18px #000}
+.ws-band .ws-mode.is-on{background:var(--lime);color:#0a1206}
+.ws-band .ws-page.is-current{background:var(--lime);color:#0a1206;border-color:var(--lime)}
+.ws-band .ws-bar i{background:var(--lime)}
