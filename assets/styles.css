@@ -184,7 +184,7 @@ select:focus,input:focus{outline:1px solid rgba(194,240,74,.5);border-color:rgba
 footer.foot{padding:18px 22px 26px;color:var(--text-faint);font:400 11px/1.6 var(--mono);border-top:1px solid var(--line-soft);margin-top:auto}
 footer.foot a{color:var(--text-dim)}
 
-@media (max-width:1240px){
+@media (max-width:1360px){
   .split{grid-template-columns:1fr}
 }
 @media (max-width:1180px){
