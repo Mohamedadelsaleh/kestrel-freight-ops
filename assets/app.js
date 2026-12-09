@@ -152,7 +152,61 @@
     });
   }
 
-  window.KFUI = { $, $$, now, addMin, hhmm, clockOf, rel, dayLabel, store, assignments, incState, driverById, loadById, depotBy, loads, incidents, tag, toast, chrome, metrics, STATUS };
+
+  /* ---------- navigation feedback ----------
+     Clicking a nav link must react at once: show a progress bar and a loader
+     over the page, mark the link busy and ignore repeat clicks, so a second
+     click is never needed. Links are prefetched so the next page is ready. */
+  let navPending = false;
+  function showNavPending(link) {
+    if (navPending) return;
+    navPending = true;
+    document.documentElement.classList.add("nav-pending");
+    if (link) { link.classList.add("is-pending"); link.setAttribute("aria-busy", "true"); }
+    if (!document.getElementById("nav-loader")) {
+      const el = document.createElement("div");
+      el.id = "nav-loader";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      el.innerHTML = '<span class="nav-loader-bar"></span><span class="nav-loader-box"><span class="nav-loader-spin" aria-hidden="true"></span><span class="nav-loader-text">Loading</span></span>';
+      document.body.appendChild(el);
+    }
+    setTimeout(clearNavPending, 10000);
+  }
+  function clearNavPending() {
+    navPending = false;
+    document.documentElement.classList.remove("nav-pending");
+    $("a.is-pending").forEach((a) => { a.classList.remove("is-pending"); a.removeAttribute("aria-busy"); });
+    const el = document.getElementById("nav-loader");
+    if (el) el.remove();
+  }
+  function isInternalPage(a) {
+    if (!a || !a.href || a.target === "_blank" || a.hasAttribute("download")) return false;
+    const u = new URL(a.href, location.href);
+    return u.origin === location.origin && /\.html$|\/$/.test(u.pathname);
+  }
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!isInternalPage(a)) return;
+    const u = new URL(a.href, location.href);
+    if (u.pathname === location.pathname && u.search === location.search) return;
+    if (navPending) { e.preventDefault(); return; }
+    showNavPending(a);
+  });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) clearNavPending(); });
+  function prefetchPages() {
+    const here = location.pathname.split("/").pop() || "index.html";
+    NAV.forEach(([href]) => {
+      if (href === here) return;
+      const l = document.createElement("link");
+      l.rel = "prefetch"; l.href = href; l.as = "document";
+      document.head.appendChild(l);
+    });
+  }
+  window.addEventListener("load", () => (window.requestIdleCallback || setTimeout)(prefetchPages));
+
+  window.KFUI = { $, $$, now, addMin, hhmm, clockOf, rel, dayLabel, store, assignments, incState, driverById, loadById, depotBy, loads, incidents, tag, toast, chrome, metrics, STATUS, showNavPending, clearNavPending };
 
   document.addEventListener("DOMContentLoaded", () => {
     chrome();
