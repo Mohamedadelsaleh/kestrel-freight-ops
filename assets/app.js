@@ -176,7 +176,7 @@
   function clearNavPending() {
     navPending = false;
     document.documentElement.classList.remove("nav-pending");
-    $("a.is-pending").forEach((a) => { a.classList.remove("is-pending"); a.removeAttribute("aria-busy"); });
+    $$("a.is-pending").forEach((a) => { a.classList.remove("is-pending"); a.removeAttribute("aria-busy"); });
     const el = document.getElementById("nav-loader");
     if (el) el.remove();
   }
